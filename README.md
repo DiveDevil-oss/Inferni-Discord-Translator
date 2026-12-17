@@ -38,6 +38,9 @@ The hotkeys work without the bot: if you only want them, skip setup steps 1 to 4
 ## On top of the normal Discord app (works in every server and DM)
 Double-click **Start Discord Overlay.bat** and leave it open. No bot token needed. A **T** appears at the top of Discord.
 
+Desktop shortcuts: double-click **Make desktop shortcuts.bat** once. **Inferni Discord** opens Discord with the translator and
+no extra window, **Stop Inferni Discord** switches the translator off. Problems are written to `data\overlay.log`.
+
 - **T** switches it on and off. Off: Discord is exactly as normal.
 - Messages in other languages get their English beside them. No room? Then the English covers the message: point at it
   to see the original.

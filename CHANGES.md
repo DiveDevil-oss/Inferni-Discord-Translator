@@ -1,5 +1,8 @@
 # Changes
 
+## 1.3.1 (2026-12-17): desktop shortcuts
+- `Make desktop shortcuts.bat`: **Inferni Discord** (Discord with the overlay, no extra window) and **Stop Inferni Discord**.
+
 ## 1.3.0 (2026-12-17): on top of the normal Discord app
 - `Start Discord Overlay.bat`: English beside each message in the desktop app, in every server and DM, without a bot.
 - Type English in Discord's box, press Enter to turn it into the chosen language, press Enter again to send.

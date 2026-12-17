@@ -9,4 +9,5 @@ Discord bot that shows non-English messages in English with the local Ollama mod
 - `data/glossary.txt`: words never to translate. `data/<language>-phrases.md`: taught phrases. Don't rewrite them without asking.
 - Never change the Discord app or send for the owner: every send is their own Enter press. Test typing on a pretend page, not in real chats.
 - Rules: local AI only, nothing leaves this PC. Made to be shared: no real names or tokens in the code, tests or README. The owner decides when the GitHub repo goes public.
+- Desktop shortcuts: `make-shortcuts.ps1` makes them, `launch.ps1` starts the overlay hidden and opens Discord, `stop.ps1` stops it. Log: `data/overlay.log`.
 - Changelog: `CHANGES.md`. Settings are explained in `.env.example`. Never read: `.env`.
