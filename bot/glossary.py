@@ -25,6 +25,18 @@ def phrases(lang: str, data: Path = DATA) -> list[tuple[str, str]]:
     return out[-40:]
 
 
+def teach(en: str, other: str, lang: str, data: Path = DATA) -> None:
+    """Remember how something is really said: one more line in data/<language>-phrases.md."""
+    en, other = " ".join(en.split()), " ".join(other.split())
+    if not en or not other or "=>" in en + other:
+        raise ValueError("Both parts are needed")
+    f = data / f"{lang.lower().replace(' ', '-')}-phrases.md"
+    new = not f.exists()
+    gap = "" if new or f.read_text("utf-8").endswith("\n") else "\n"
+    with f.open("a", encoding="utf-8") as fh:
+        fh.write((f"# {lang} phrases\n\nOne per line: `- English => {lang}`.\n\n" if new else gap) + f"- {en} => {other}\n")
+
+
 def prompt_notes(lang: str | None = None, data: Path = DATA) -> str:
     """Extra lines for the AI prompt."""
     notes = ""

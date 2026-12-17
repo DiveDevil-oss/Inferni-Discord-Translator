@@ -35,6 +35,20 @@ This only presses copy and paste keys on your PC, the same as you would. It does
 The hotkeys work without the bot: if you only want them, skip setup steps 1 to 4, just double-click
 **Start Discord Translator.bat**, and when Notepad opens with `.env` save it as it is.
 
+## On top of the normal Discord app (works in every server and DM)
+Double-click **Start Discord Overlay.bat** and leave it open. No bot token needed. A **T** appears at the top of Discord.
+
+- **T** switches it on and off. Off: Discord is exactly as normal.
+- Messages in other languages get their English beside them. No room? Then the English covers the message: point at it
+  to see the original.
+- **Reply: as typed** picks a reply language, remembered per server. Then type English in Discord's own box and press
+  Enter: the box turns into that language and a note says what it means. Press Enter again to send it.
+- **Casual / Polite**, **Ideas** (three replies to pick from), **Catch up** (what was said on your screen) and
+  **Teach a better way** work like in the WhatsApp translator.
+
+It reads the messages on your screen the way a screen reader does and draws in its own window. Discord's app and files
+are not changed, and nothing is sent unless you press Enter.
+
 ## English under every message, automatically (Discord in Chrome)
 For servers where you can't add the bot.
 1. Double-click **Start Discord Translator.bat** and leave it open.

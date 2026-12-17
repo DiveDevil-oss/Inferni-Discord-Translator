@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.0 (2026-12-17): on top of the normal Discord app
+- `Start Discord Overlay.bat`: English beside each message in the desktop app, in every server and DM, without a bot.
+- Type English in Discord's box, press Enter to turn it into the chosen language, press Enter again to send.
+- Buttons at the top of Discord: on/off, reply language per server, Casual/Polite, Ideas, Catch up, Teach a better way.
+- Replies written in the overlay know the last messages of the chat.
+
 ## 1.2.0 (2026-12-17): understands the conversation
 - The AI sees the last 5 messages (up to 15 minutes back), so "L'ho affondata" is "I sank it", not "I smashed it".
   Bot, flag reactions, right-click and the Chrome extension. Not with TranslateGemma, which takes no context.

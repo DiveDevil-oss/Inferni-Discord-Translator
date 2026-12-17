@@ -145,24 +145,46 @@ def _same(a: str, b: str) -> bool:
     return " ".join(_words(a)) == " ".join(_words(b))
 
 
-async def from_english(text: str, lang: str, style: str = "casual") -> dict:
+async def from_english(text: str, lang: str, style: str = "casual", context: list[str] | None = None) -> dict:
     """Your English, written the way a native speaker would type it, plus what it says back in English."""
     text = text.strip()[:1500]
     style = style if style in STYLES else "casual"
-    key = f"out:{lang}:{style}:{text}"
+    key = f"out:{lang}:{style}:{text}" + _earlier(context)
     if key in _cache:
         return _cache[key]
     prompt = (f"You are a native {lang} speaker helping {FRIEND} write on Discord. "
               f"Rewrite their message the way a real {lang} person would actually write it: {STYLES[style]}. "
               "Do not translate word for word. Use natural phrasing and correct grammar. Never add anything they did "
               "not say. Keep their emoji, mentions and links exactly as they are." + prompt_notes(lang)
-              + "\nReply with the message only.\n\nTheir message: " + text)
+              + _earlier(context) + "\nReply with the message only.\n\nTheir message: " + text)
     out = await _ask(prompt, model=REPLY_MODEL)
     if not out:
         return {"text": None, "back": None, "resting": True}
     back = await _ask("Translate this message into natural, everyday British English. Reply with the translation "
                       "only.\n\n" + out)
     return _remember(key, {"text": out, "back": back})
+
+
+async def suggest(context: list[str], lang: str, style: str = "casual") -> list[dict]:
+    """Three replies you might send next: [{'en': ..., 'text': ...}]. Empty when the AI can't be reached."""
+    raw = await _ask(f"{FRIEND[0].upper() + FRIEND[1:]} is chatting on Discord with people who speak {lang}. Suggest "
+                     "three short replies they might send next, each a different kind (for example: a yes, a question "
+                     f"back, a kind word). Style: {STYLES.get(style, STYLES['casual'])}. Write each one in English and "
+                     f"as a native {lang} speaker would type it. No emoji unless they used some."
+                     + prompt_notes(lang) + "\nThe chat so far, newest last:\n" + "\n".join(context)
+                     + '\n\nAnswer as JSON: {"replies": [{"en": "...", "text": "..."}]}', as_json=True, model=REPLY_MODEL)
+    try:
+        found = json.loads(raw or "{}").get("replies", [])
+        return [{"en": str(r["en"]).strip(), "text": str(r["text"]).strip()}
+                for r in found if r.get("text") and r.get("en")][:3]
+    except (ValueError, AttributeError, TypeError):
+        return []
+
+
+async def summary(context: list[str]) -> str | None:
+    return await _ask(f"Here is a Discord chat (it may be in another language). Write {FRIEND} a short, calm catch-up in "
+                      "plain British English: two to four bullet points on what was said and anything the others asked or "
+                      "are waiting for. Bullet points only, no headings, no bold.\n\n" + "\n".join(context))
 
 
 async def health() -> dict:
