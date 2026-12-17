@@ -1,0 +1,177 @@
+"""Translation with the local Ollama model (the same one Inferni Translator uses). Nothing leaves this PC."""
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections import OrderedDict
+from pathlib import Path
+
+import httpx
+from dotenv import load_dotenv
+
+from .glossary import prompt_notes
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b")
+REPLY_MODEL = os.getenv("REPLY_MODEL") or MODEL  # inferni-speaker, if you built it for the WhatsApp translator
+# Model for reading messages. Set to translategemma:4b or translategemma:12b for a faster, translation-only model.
+READ_MODEL = os.getenv("READ_MODEL") or MODEL
+
+NAME = os.getenv("YOUR_NAME", "").strip()  # optional: lets the AI recognise your name
+FRIEND = f"your English-speaking friend {NAME}" if NAME else "your English-speaking friend"
+LANGUAGES = ["Italian", "Polish", "German", "Swedish", "Dutch", "Flemish", "Belgian French", "Romanian",
+             "French", "Spanish", "Portuguese"]
+STYLES = {
+    "casual": "casual and friendly, like a native speaker chatting with friends on Discord",
+    "polite": "warm but respectful, like a native speaker writing to people they do not know well",
+}
+
+# Very common English words. If most of a message is these, it is English and the model is not asked at all.
+_EN = set("""the a an and or but if so to of in on at for with from by about as is are was were be been am i you he she
+it we they me him her us them my your his its our their this that these those what when where why how who which do does
+did done have has had not no yes yeah ok okay just like get got go going gonna can could would should will dont im its
+lol lmao there here then than now out up all some any more very really too also one good great nice thanks thank
+please see know think want need make let lets time day today tomorrow tonight back still well yep nope hey hi hello""".split())
+
+_cache: OrderedDict[str, dict] = OrderedDict()
+
+
+def _words(text: str) -> list[str]:
+    text = re.sub(r"<[@#:a-zA-Z0-9_!&]+>|https?://\S+|`[^`]*`", " ", text)  # mentions, emoji, links, code
+    return re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", text.lower())
+
+
+def worth_checking(text: str) -> bool:
+    """False for messages that are clearly English, or have nothing to translate (emoji, links, one word)."""
+    words = _words(text)
+    if len(words) < 2 and not (words and len(words[0]) > 6):
+        return False
+    if all(c.isascii() for c in "".join(words)):
+        english = sum(w.replace("'", "") in _EN for w in words)
+        if english / len(words) >= 0.4:
+            return False
+    return True
+
+
+async def _ask(prompt: str, as_json: bool = False, model: str | None = None) -> str | None:
+    body = {"model": model or MODEL, "prompt": prompt, "stream": False, "keep_alive": "30m", "think": False,
+            "options": {"temperature": 0.2, "num_ctx": 4096}}
+    if as_json:
+        body["format"] = "json"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=2.0)) as client:
+            r = await client.post(f"{OLLAMA_URL}/api/generate", json=body)
+            if r.status_code == 400 and "think" in r.text:  # a model without a thinking switch
+                body.pop("think")
+                r = await client.post(f"{OLLAMA_URL}/api/generate", json=body)
+            r.raise_for_status()
+            return r.json().get("response", "").strip() or None
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
+def _remember(key: str, value: dict) -> dict:
+    _cache[key] = value
+    if len(_cache) > 2000:
+        _cache.popitem(last=False)
+    return value
+
+
+async def to_english(text: str) -> dict:
+    """{'language': 'Polish', 'english': '...', 'skip': bool}. skip is True for English or nothing to translate.
+    'resting': True means the model could not be reached."""
+    text = text.strip()[:2000]
+    key = "in:" + text
+    if key in _cache:
+        return _cache[key]
+    if READ_MODEL.startswith("translategemma"):
+        r = await _gemma_to_english(text)
+        return r if r.get("resting") else _remember(key, r)
+    prompt = ("Read this Discord chat message. Say which language it is in, and translate it into natural, everyday "
+              "British English the way a friend would say it, keeping jokes, slang and nicknames. Keep Discord "
+              "mentions like <@123>, emoji and links exactly as they are. If it is already English, give "
+              '"English" as the language. Answer as JSON: {"language": "...", "english": "..."}\n' + prompt_notes()
+              + "\nMessage: " + text)
+    raw = await _ask(prompt, as_json=True)
+    if raw is None:
+        return {"language": None, "english": None, "skip": True, "resting": True}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = {"language": None, "english": raw}
+    if not isinstance(data, dict):
+        data = {}
+    lang = str(data.get("language") or "").strip()
+    english = str(data.get("english") or "").strip()
+    skip = (not lang or lang.lower().startswith("english") or not english
+            or _same(english, text))
+    return _remember(key, {"language": lang, "english": english, "skip": skip})
+
+
+async def _gemma_to_english(text: str) -> dict:
+    """TranslateGemma only translates, so the language is found first, offline, by lingua."""
+    from .detect import detect
+    found = detect(text)
+    if found is None or found[0] == "English":
+        return {"language": found[0] if found else "", "english": "", "skip": True}
+    lang, code = found
+    prompt = (f"You are a professional {lang} ({code}) to English (en) translator. Your goal is to accurately convey "
+              f"the meaning and nuances of the original {lang} text while adhering to English grammar, vocabulary, "
+              f"and cultural sensitivities.\nProduce only the English translation, without any additional "
+              f"explanations or commentary. Please translate the following {lang} text into English:\n\n\n{text}")
+    english = await _ask(prompt, model=READ_MODEL)
+    if english is None:
+        return {"language": None, "english": None, "skip": True, "resting": True}
+    return {"language": lang, "english": english, "skip": not english or _same(english, text)}
+
+
+async def translate_to(text: str, lang: str) -> dict:
+    """Any message into the given language (for flag reactions). {'text': ...} or {'resting': True}."""
+    text = text.strip()[:2000]
+    key = f"to:{lang}:{text}"
+    if key in _cache:
+        return _cache[key]
+    out = await _ask(f"Translate this Discord chat message into natural, everyday {lang}, the way a native speaker "
+                     "would write it. Keep mentions like <@123>, emoji and links exactly as they are."
+                     + prompt_notes(lang) + "\nReply with the translation only.\n\nMessage: " + text)
+    if not out:
+        return {"text": None, "resting": True}
+    return _remember(key, {"text": out})
+
+
+def _same(a: str, b: str) -> bool:
+    return " ".join(_words(a)) == " ".join(_words(b))
+
+
+async def from_english(text: str, lang: str, style: str = "casual") -> dict:
+    """Your English, written the way a native speaker would type it, plus what it says back in English."""
+    text = text.strip()[:1500]
+    style = style if style in STYLES else "casual"
+    key = f"out:{lang}:{style}:{text}"
+    if key in _cache:
+        return _cache[key]
+    prompt = (f"You are a native {lang} speaker helping {FRIEND} write on Discord. "
+              f"Rewrite their message the way a real {lang} person would actually write it: {STYLES[style]}. "
+              "Do not translate word for word. Use natural phrasing and correct grammar. Never add anything they did "
+              "not say. Keep their emoji, mentions and links exactly as they are." + prompt_notes(lang)
+              + "\nReply with the message only.\n\nTheir message: " + text)
+    out = await _ask(prompt, model=REPLY_MODEL)
+    if not out:
+        return {"text": None, "back": None, "resting": True}
+    back = await _ask("Translate this message into natural, everyday British English. Reply with the translation "
+                      "only.\n\n" + out)
+    return _remember(key, {"text": out, "back": back})
+
+
+async def health() -> dict:
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0)) as client:
+            r = await client.get(f"{OLLAMA_URL}/api/tags")
+            models = [m.get("name") for m in r.json().get("models", [])]
+        return {"ai": True, "model": MODEL, "read_model": READ_MODEL, "installed": MODEL in models or f"{MODEL}:latest" in models}
+    except (httpx.HTTPError, ValueError):
+        return {"ai": False, "model": MODEL}

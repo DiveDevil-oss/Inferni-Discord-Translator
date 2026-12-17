@@ -1,0 +1,3 @@
+# Names and words the translator must never translate, one per line.
+# Add your friends' nicknames, game names, server in-jokes...
+Inferni
