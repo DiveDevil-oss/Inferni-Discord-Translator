@@ -21,12 +21,13 @@ import time
 import webbrowser
 from pathlib import Path
 
-from bot import translate as t
+from bot import history_log, translate as t
 from bot.detect import detect
 from tests.realism.fake_discord import Server
 
 HERE = Path(__file__).resolve().parent
 REPORT = HERE / "report.html"
+history_log.FILE = None  # pretend chats do not belong in the real log
 
 
 class AiGone(Exception):

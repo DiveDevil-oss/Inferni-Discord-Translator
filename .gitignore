@@ -5,4 +5,6 @@ __pycache__/
 data/channels.json
 tests/realism/report.html
 data/overlay.json
+data/translations.jsonl
+data/translations.tmp
 data/*.log

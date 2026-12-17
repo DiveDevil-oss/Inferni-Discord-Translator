@@ -75,9 +75,13 @@ stays on top and shows what people say in voice chat, in English, a second or tw
 
 ## Names, slang and your friends' way of saying things
 - `data/glossary.txt`: names and words that must never be translated (nicknames, game terms). One per line.
-- `data/italian-phrases.md`: `- English => Italian` lines. Replies follow that style.
+- `data/italian-phrases.md`: `- English => Italian` lines. Replies follow that style,
+  and it helps when reading their messages.
   Make `polish-phrases.md`, `german-phrases.md` and so on the same way.
 Changes work straight away, no restart needed.
+
+Translations are noted in `data/translations.jsonl` so you can find wrong ones and teach them. It stays on this PC for
+14 days at most; delete the file whenever you like.
 
 ## What the bot does
 - **Automatic (servers where the bot is added):** someone writes in Polish, German, Swedish... and the bot replies

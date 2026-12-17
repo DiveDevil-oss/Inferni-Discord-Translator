@@ -1,5 +1,10 @@
 # Changes
 
+## 1.4.0 (2026-12-17): learns for reading too, and keeps a log
+- Phrases you teach now also help when reading messages, not only when writing replies.
+- Translations are noted in `data/translations.jsonl`, so wrong ones can be found and taught. On this PC only, never in
+  git, 14 days at most. Voice subtitles are not noted.
+
 ## 1.3.1 (2026-12-17): desktop shortcuts
 - `Make desktop shortcuts.bat`: **Inferni Discord** (Discord with the overlay, no extra window) and **Stop Inferni Discord**.
 

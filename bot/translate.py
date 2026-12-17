@@ -9,7 +9,8 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from .glossary import prompt_notes
+from . import history_log
+from .glossary import known, prompt_notes
 from .words import hinted_language, words as _words, worth_checking  # noqa: F401
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,22 +78,27 @@ def _remember(key: str, value: dict) -> dict:
     return value
 
 
-async def to_english(text: str, context: list[str] | None = None) -> dict:
+async def to_english(text: str, context: list[str] | None = None, log: bool = True) -> dict:
     """{'language': 'Polish', 'english': '...', 'skip': bool}. skip is True for English or nothing to translate.
     'resting': True means the model could not be reached. context: the messages sent just before ('Anna: ...').
-    TranslateGemma takes no context."""
+    TranslateGemma takes no context. log=False keeps it out of the translation log."""
     text = text.strip()[:2000]
-    key = "in:" + text + _earlier(context)
+    learned = known(text)
+    key = "in:" + text + learned + _earlier(context)  # taught something new: ask again
     if key in _cache:
         return _cache[key]
     if READ_MODEL.startswith("translategemma"):
         r = await _gemma_to_english(text)
-        return r if r.get("resting") else _remember(key, r)
+        if r.get("resting"):
+            return r
+        if log and not r["skip"]:
+            history_log.record("in", r["language"], text, r["english"])
+        return _remember(key, r)
     prompt = ("Read this Discord chat message. Say which language it is in, and translate it into natural, everyday "
               "British English the way a friend would say it, keeping jokes, slang and nicknames. Keep Discord "
               "mentions like <@123>, emoji and links exactly as they are. If it is already English, give "
               '"English" as the language. Answer as JSON: {"language": "...", "english": "..."}\n' + prompt_notes()
-              + _earlier(context) + "\nMessage: " + text)
+              + learned + _earlier(context) + "\nMessage: " + text)
     raw = await _ask(prompt, as_json=True)
     if raw is None:
         return {"language": None, "english": None, "skip": True, "resting": True}
@@ -106,6 +112,8 @@ async def to_english(text: str, context: list[str] | None = None) -> dict:
     english = str(data.get("english") or "").strip()
     skip = (not lang or lang.lower().startswith("english") or not english
             or _same(english, text))
+    if log and not skip:
+        history_log.record("in", lang, text, english)
     return _remember(key, {"language": lang, "english": english, "skip": skip})
 
 
@@ -138,6 +146,7 @@ async def translate_to(text: str, lang: str, context: list[str] | None = None) -
                      + "\nReply with the translation only.\n\nMessage: " + text)
     if not out:
         return {"text": None, "resting": True}
+    history_log.record("to", lang, text, out)
     return _remember(key, {"text": out})
 
 
@@ -162,6 +171,7 @@ async def from_english(text: str, lang: str, style: str = "casual", context: lis
         return {"text": None, "back": None, "resting": True}
     back = await _ask("Translate this message into natural, everyday British English. Reply with the translation "
                       "only.\n\n" + out)
+    history_log.record("out", lang, text, out, back)
     return _remember(key, {"text": out, "back": back})
 
 

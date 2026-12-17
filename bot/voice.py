@@ -155,7 +155,7 @@ def translate_loop(segments: queue.Queue, subs: Subtitles, stop: threading.Event
             continue
         if task == "transcribe":
             from . import translate as t
-            r = asyncio.run(t.to_english(text))
+            r = asyncio.run(t.to_english(text, log=False))  # speech is not kept
             text = r.get("english") or text
         subs.say(text, lang)
 
