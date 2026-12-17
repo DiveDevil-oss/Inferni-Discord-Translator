@@ -11,9 +11,13 @@ from discord import app_commands
 from . import translate as t
 from .bursts import Bursts
 from .channels import Channels
+from .context import MESSAGES, MINUTES, History, Limit, line, minutes_apart
 
 log = logging.getLogger("inferni")
 NO_PINGS = discord.AllowedMentions.none()
+RETRY_SECONDS = 30  # how often to look whether the AI is back, when messages are waiting
+MAX_WAITING = 200   # newest messages kept while the AI is off
+MAX_TRIES = 5       # give up on a message the AI keeps failing on
 FLAGS = {"polish": "🇵🇱", "german": "🇩🇪", "swedish": "🇸🇪", "dutch": "🇳🇱", "flemish": "🇧🇪", "belgian french": "🇧🇪",
          "french": "🇫🇷", "romanian": "🇷🇴", "spanish": "🇪🇸", "italian": "🇮🇹", "portuguese": "🇵🇹",
          "russian": "🇷🇺", "ukrainian": "🇺🇦", "turkish": "🇹🇷", "japanese": "🇯🇵", "chinese": "🇨🇳",
@@ -35,10 +39,14 @@ class Bot(discord.Client):
         self.busy = asyncio.Semaphore(2)  # don't flood the local AI
         self.bursts = Bursts()
         self.flagged: set[tuple[int, str]] = set()
+        self.history = History()
+        self.flag_limit = Limit()
+        self.waiting: dict[int, tuple] = {}  # id(burst) -> (burst, tries), for when the AI is back
 
     async def setup_hook(self):
         register(self)
         await self.tree.sync()
+        self.retrying = asyncio.create_task(self.retry_loop())
 
     async def on_ready(self):
         h = await t.health()
@@ -53,7 +61,10 @@ class Bot(discord.Client):
         return self.channels.active(channel_id) and self.channels.active(msg.channel.id)
 
     async def on_message(self, msg: discord.Message):
-        if not self._wanted(msg) or not t.worth_checking(msg.content):
+        if not self._wanted(msg):
+            return
+        self.history.add(msg.channel.id, msg.id, msg.author.display_name, msg.content)
+        if not t.worth_checking(msg.content):
             return
         burst = self.bursts.add(msg.channel.id, msg.author.id, msg.id, msg.content)
         await self.refresh(burst)
@@ -64,10 +75,11 @@ class Bot(discord.Client):
             text = burst.text()
             if text:
                 async with self.busy:
-                    r = await t.to_english(text)
+                    r = await t.to_english(text, self.history.before(burst.channel_id, burst.first_id))
                 if r.get("resting"):
-                    log.warning("Local AI not reachable, message skipped")
+                    self.wait_for_ai(burst)
                     return
+            self.waiting.pop(id(burst), None)
             channel = self.get_channel(burst.channel_id)
             if channel is None:
                 return
@@ -89,10 +101,52 @@ class Bot(discord.Client):
             except discord.HTTPException as e:
                 log.warning("Could not post translation: %s", e)
 
+    # ------------------------------------------------------------ messages that came in while the AI was off
+    def wait_for_ai(self, burst) -> None:
+        tries = self.waiting.pop(id(burst), (burst, 0))[1] + 1
+        if tries > MAX_TRIES:
+            log.warning("Gave up on a message after %d tries", MAX_TRIES)
+            return
+        if not self.waiting:
+            log.warning("Local AI not reachable, messages will be translated when it is back")
+        self.waiting[id(burst)] = (burst, tries)
+        while len(self.waiting) > MAX_WAITING:
+            self.waiting.pop(next(iter(self.waiting)))
+
+    async def retry_waiting(self) -> None:
+        """Translate what was missed, oldest first, if the AI answers again."""
+        if not self.waiting or not (await t.health())["ai"]:
+            return
+        for burst in sorted((b for b, _ in self.waiting.values()), key=lambda b: b.first_id):
+            await self.refresh(burst)
+            if id(burst) in self.waiting:  # failed again: leave the rest for the next round
+                return
+
+    async def retry_loop(self) -> None:
+        while True:
+            await asyncio.sleep(RETRY_SECONDS)
+            try:
+                await self.retry_waiting()
+            except Exception:  # one bad message must not stop the retries
+                log.exception("Retry failed")
+
+    async def context_of(self, msg: discord.Message) -> list[str]:
+        """The messages just before this one: remembered, or asked from Discord where the bot may read them."""
+        known = self.history.before(msg.channel.id, msg.id)
+        if known:
+            return known
+        try:
+            earlier = [m async for m in msg.channel.history(limit=MESSAGES, before=msg)]
+        except (discord.DiscordException, AttributeError):
+            return []
+        return [line(m.author.display_name, m.content) for m in reversed(earlier)
+                if m.content and not m.author.bot and minutes_apart(m.id, msg.id) <= MINUTES]
+
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent):
         msg = payload.message
         if msg.author.bot or "content" not in payload.data:
             return
+        self.history.edit(msg.channel.id, msg.id, msg.content)
         burst = self.bursts.edit(msg.id, msg.content)
         if burst:
             await self.refresh(burst)
@@ -101,6 +155,7 @@ class Bot(discord.Client):
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
         self.bursts.card_gone(payload.message_id)
+        self.history.remove(payload.channel_id, payload.message_id)
         burst = self.bursts.remove(payload.message_id)
         if burst:
             await self.refresh(burst)
@@ -110,7 +165,7 @@ class Bot(discord.Client):
         lang = FLAG_LANGS.get(str(payload.emoji))
         if not lang or not payload.guild_id or (self.user and payload.user_id == self.user.id):
             return
-        if (payload.message_id, lang) in self.flagged:
+        if (payload.message_id, lang) in self.flagged or not self.flag_limit.allow(payload.user_id):
             return
         channel = self.get_channel(payload.channel_id)
         if channel is None:
@@ -124,12 +179,13 @@ class Bot(discord.Client):
         if len(self.flagged) > 5000:
             self.flagged.clear()
         self.flagged.add((payload.message_id, lang))
+        context = await self.context_of(msg)
         async with self.busy:
             if lang == "English":
-                r = await t.to_english(msg.content)
+                r = await t.to_english(msg.content, context)
                 out = None if r.get("resting") else (r["english"] or msg.content)
             else:
-                out = (await t.translate_to(msg.content, lang)).get("text")
+                out = (await t.translate_to(msg.content, lang, context)).get("text")
         if not out:
             self.flagged.discard((payload.message_id, lang))
             return
@@ -161,7 +217,7 @@ def register(bot: Bot):
             await inter.response.send_message("That message has no text.", ephemeral=True)
             return
         await inter.response.defer(ephemeral=True, thinking=True)
-        r = await t.to_english(message.content)
+        r = await t.to_english(message.content, await bot.context_of(message))
         if r.get("resting"):
             text = "The local AI isn't answering. Is Ollama running on your PC?"
         elif not r["english"] or (r["language"] or "").lower().startswith("english"):

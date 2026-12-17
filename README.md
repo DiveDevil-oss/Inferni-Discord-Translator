@@ -68,6 +68,9 @@ Changes work straight away, no restart needed.
   Obvious English is filtered out before the AI is even asked, so it stays quick.
 - **One card per burst:** several quick messages from the same person (within 15 seconds) share one card, which
   grows as they type. If they edit a message the card updates; if they delete it the card follows (or goes).
+- **Knows the conversation:** the AI also sees the last few messages, so it knows what "it" or "she" means. They are
+  only kept in memory, on your PC.
+- **AI off for a moment?** Messages that come in meanwhile are translated when Ollama is back.
 - **Flag reactions:** react 🇮🇹 to any message and the bot replies with it in Italian. 🇬🇧 gives English. Works for
   🇵🇱 🇩🇪 🇸🇪 🇳🇱 🇧🇪 🇫🇷 🇷🇴 🇪🇸 🇵🇹 and more. Handy for the people in your server who don't speak English.
 - **Right-click → Apps → Translate to English (anywhere):** works on any message, in any server or DM, even where the
@@ -110,6 +113,12 @@ Slash commands can take a minute to appear the first time. Restart Discord (Ctrl
 | `BURST_WINDOW_SECONDS` | How long quick messages keep sharing one card (15). |
 | `WHISPER_MODEL`, `VOICE_TRANSLATOR`, `VOICE_SHOW_ENGLISH` | Voice subtitles, see above. |
 | `AUTO_TRANSLATE` | `all` translates in every channel (turn some off with `/translator off`); `chosen` only where you run `/translator on`. |
+
+## Try it without Discord
+
+`Start Realism Test.bat` plays real-looking chats (Italian, Polish, German, Dutch, Japanese and more) through the real
+bot code and your local AI, then opens a report. Add your own chats in `tests/realism/chats.json`. The quick tests need
+no AI: `.venv\Scripts\python.exe -m pytest`.
 
 ## What's safe, and what was left out on purpose
 Everything here uses Discord the official way (a bot) or only your own PC (keys, screen, sound). Things that

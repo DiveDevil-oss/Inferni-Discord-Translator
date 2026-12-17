@@ -3,3 +3,4 @@
 __pycache__/
 .pytest_cache/
 data/channels.json
+tests/realism/report.html

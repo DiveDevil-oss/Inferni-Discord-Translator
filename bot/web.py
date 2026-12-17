@@ -6,6 +6,7 @@ import os
 from aiohttp import web
 
 from . import translate as t
+from .context import LINE, MESSAGES
 
 PORT = int(os.getenv("TRANSLATOR_PORT", "8779"))
 
@@ -18,11 +19,13 @@ async def _incoming(req: web.Request):
     try:
         body = await req.json()
         text = str(body.get("text", ""))[:4000]
+        earlier = body.get("context")
+        context = [str(c)[:LINE] for c in earlier if c][-MESSAGES:] if isinstance(earlier, list) else []
     except Exception:
         raise web.HTTPBadRequest()
     if not t.worth_checking(text):
         return web.json_response({"language": "English", "english": None, "skip": True})
-    return web.json_response(await t.to_english(text))
+    return web.json_response(await t.to_english(text, context))
 
 
 def make_app() -> web.Application:

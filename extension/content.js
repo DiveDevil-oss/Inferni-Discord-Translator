@@ -16,13 +16,15 @@
   const queue = [];
   let running = 0, offline = false;
 
-  // Plain English needs no AI: skip it straight away.
-  const EN = /\b(the|and|you|is|are|it's|i'm|of|that|this|what|how|for|with|have|was|we|but|thanks|please|yes|lol|just|my|your|be|to|in|on|it|do|not|can|will|so)\b/gi;
+  // Plain English needs no AI: skip it straight away. Only words that aren't also German, Dutch, Italian...
+  // Anything unsure goes to the translator on this PC, which knows more words.
+  const EN = /\b(the|and|you|is|are|it's|i'm|that|this|what|how|with|have|but|thanks|please|yes|just|your|not|can|they|there|good|would|should|don't)\b/gi;
   function looksEnglish(text) {
-    if (/[^\x00-\x7F -⁯\u{1F000}-\u{1FAFF}☀-➿]/u.test(text.replace(/[’‘“”]/g, ""))) return false;
+    if (!/\p{L}/u.test(text)) return true; // emoji or numbers only
+    if (/[^\x00-\x7F]/.test(text.replace(/[^\p{L}]/gu, ""))) return false;
     const words = (text.match(/[a-z']+/gi) || []).length;
-    if (words < 2) return true; // one word or emoji only: nothing worth translating
-    return (text.match(EN) || []).length >= Math.max(1, Math.ceil(words * 0.3));
+    const english = (text.match(EN) || []).length;
+    return words > 2 && english >= 2 && english >= words * 0.3;
   }
 
   // The message text, without the "(edited)" tag or the bits of reply previews.
@@ -53,9 +55,9 @@
 
   async function pump() {
     while (running < 2 && queue.length) {
-      const {id, node, text} = queue.shift();
+      const {id, node, text, context} = queue.shift();
       running++;
-      ask("/incoming", {text}).then(r => {
+      ask("/incoming", {text, context}).then(r => {
         running--;
         if (!r || r.resting) {
           done.delete(id); setOffline(true);
@@ -79,19 +81,26 @@
 
   function scan() {
     if (!on) return;
+    const before = []; // the messages above, so the AI knows what "it" or "she" means
     for (const node of document.querySelectorAll('[id^="message-content-"]')) {
       if (node.closest('[class*="repliedMessage"]')) continue; // the little quote of the message being replied to
       const id = node.id.slice("message-content-".length);
       const text = textOf(node);
+      const context = before.slice(-5);
+      if (text) before.push(text.slice(0, 200));
       const key = id + ":" + text.length; // re-translate if the message was edited
       const result = done.get(key);
-      if (result === "skip") continue;
+      if (result === "skip") {
+        const lab = node.nextElementSibling;
+        if (lab && lab.classList.contains("inferni-en")) lab.remove(); // it said "Translating…"
+        continue;
+      }
       if (result) { label(node, result, key); continue; }
       if (!text || looksEnglish(text)) { done.set(key, "skip"); continue; }
       if (offline || !visible(node)) continue;
       done.set(key, "wait");
       label(node, "wait", key);
-      queue.push({id: key, node, text: text.slice(0, 2000)});
+      queue.push({id: key, node, text: text.slice(0, 2000), context});
     }
     pump();
   }

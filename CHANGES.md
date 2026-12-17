@@ -1,5 +1,16 @@
 # Changes
 
+## 1.2.0 (2026-12-17): understands the conversation
+- The AI sees the last 5 messages (up to 15 minutes back), so "L'ho affondata" is "I sank it", not "I smashed it".
+  Bot, flag reactions, right-click and the Chrome extension. Not with TranslateGemma, which takes no context.
+- Short foreign messages ("ciao", "komm her", "we zijn in de game") are no longer mistaken for English.
+- Messages that arrive while Ollama is off are translated when it is back (the newest 200).
+- Flag reactions: at most 5 per person every 30 seconds.
+- Shares the AI better with other programs: it uses the size the model is already loaded with, so Ollama doesn't
+  reload it each time.
+- Chrome extension: "Translating..." no longer stays under messages that turn out to be English.
+- `Start Realism Test.bat`: plays real-looking chats through the bot and your local AI, and shows a report.
+
 ## 1.1.0 (2026-12-17): ready to share
 - No personal names in the code; your own name is an optional setting (`YOUR_NAME`).
 - Installs on Python 3.11 too (the language detection package needed 3.12).

@@ -4,7 +4,8 @@ Discord bot that shows non-English messages in English with the local Ollama mod
 
 - Python: `.venv\Scripts\python.exe`. Run: `Start Discord Translator.bat` (Ollama must be running). Voice: `Start Voice Subtitles.bat` (extra packages in `requirements-voice.txt`).
 - Tests: `.venv\Scripts\python.exe -m pytest`. "No module named 'lingua'" means `requirements.txt` is not fully installed.
-- `bot/main.py`: the bot. `bot/translate.py`: the Ollama call. `bot/bursts.py`: quick messages share one card. `bot/replies.py`: hotkeys for any server. `bot/detect.py`: offline language detection, for TranslateGemma. `bot/voice.py`: subtitles. `bot/web.py`: local server for `extension/` (port 8779, this PC only).
+- Realism test (real AI, about 2 minutes, one message at a time): `.venv\Scripts\python.exe -m tests.realism.run`, chats in `tests/realism/chats.json`. Run it after changing a prompt or `bot/words.py`.
+- `bot/context.py`: earlier messages and the flag limit. `bot/words.py`: is it English? `bot/main.py`: the bot. `bot/translate.py`: the Ollama call. `bot/bursts.py`: quick messages share one card. `bot/replies.py`: hotkeys for any server. `bot/detect.py`: offline language detection, for TranslateGemma. `bot/voice.py`: subtitles. `bot/web.py`: local server for `extension/` (port 8779, this PC only).
 - `data/glossary.txt`: words never to translate. `data/<language>-phrases.md`: taught phrases. Don't rewrite them without asking.
 - Rules: local AI only, nothing leaves this PC. Made to be shared: no real names or tokens in the code, tests or README. The owner decides when the GitHub repo goes public.
 - Changelog: `CHANGES.md`. Settings are explained in `.env.example`. Never read: `.env`.
