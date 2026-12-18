@@ -52,6 +52,12 @@ no extra window, **Stop Inferni Discord** switches the translator off. Problems 
 It reads the messages on your screen the way a screen reader does and draws in its own window. Discord's app and files
 are not changed, and nothing is sent unless you press Enter.
 
+### On a second PC without its own AI
+The overlay can use the AI on another PC of yours. Run Inferni Translator for WhatsApp (0.15.0 or newer) there with
+its **Phone access.bat**, and put that address with `/ai` behind it in `.env` on the second PC:
+`OLLAMA_URL=https://your-pc.your-tailnet.ts.net:8443/ai`. Only questions to the translator's own model get through.
+Taught phrases stay on the PC where you teach them.
+
 ## English under every message, automatically (Discord in Chrome)
 For servers where you can't add the bot.
 1. Double-click **Start Discord Translator.bat** and leave it open.
