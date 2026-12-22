@@ -8,3 +8,5 @@ data/overlay.json
 data/translations.jsonl
 data/translations.tmp
 data/*.log
+# Taught phrases: private, this repo is public
+data/*-phrases.md
