@@ -29,7 +29,7 @@ from . import translate as t
 from .context import MESSAGES, line
 from .replies import server_of
 from .screen import EDIT, Box, Reader, Screen, find_discord, title_of, user32
-from .words import worth_checking
+from .words import already_in, worth_checking
 
 log = logging.getLogger("inferni")
 CLEAR = "#010203"     # this colour is see-through in the overlay window
@@ -251,7 +251,7 @@ class Keys:
             s.ready = ""
             s.ui.put({"close": True})
             return self.pass_on()
-        if text is None or leave_alone(text) or r.picking(s.hwnd):
+        if text is None or leave_alone(text) or already_in(text, s.lang) or r.picking(s.hwnd):
             return self.pass_on()
         if s.busy:
             return s.say("Still writing it…", 60)

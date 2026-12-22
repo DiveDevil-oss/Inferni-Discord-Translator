@@ -46,6 +46,7 @@ no extra window, **Stop Inferni Discord** switches the translator off. Problems 
   to see the original.
 - **Reply: as typed** picks a reply language, remembered per server. Then type English in Discord's own box and press
   Enter: the box turns into that language and a note says what it means. Press Enter again to send it.
+  Already wrote it in that language? Then it is sent as it is.
 - **Casual / Polite**, **Ideas** (three replies to pick from), **Catch up** (what was said on your screen) and
   **Teach a better way** work like in the WhatsApp translator.
 

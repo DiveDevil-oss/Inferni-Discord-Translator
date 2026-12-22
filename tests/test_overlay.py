@@ -7,6 +7,7 @@ import pytest
 from bot import glossary
 from bot import translate as t
 from bot.overlay import Settings, already, leave_alone, place
+from bot.words import already_in
 from bot.screen import clean, overlap, row_ids
 
 LINE = 20
@@ -49,6 +50,23 @@ def test_enter_is_left_to_discord(text):
 @pytest.mark.parametrize("text", ["ok", "@Anna are you there?", "look https://example.com"])
 def test_words_are_translated(text):
     assert not leave_alone(text)
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("Ciao, come stai?", "Italian"), ("Va bene, ci vediamo domani", "Italian"), ("Cześć, będę jutro", "Polish"),
+    ("Ja", "Dutch"), ("Ik kom morgen ook naar het feest", "Flemish"), ("Je suis là demain", "Belgian French"),
+    ("Kommst du heute Abend mit?", "German")])
+def test_a_reply_already_in_their_language_goes_out_as_it_is(text, lang):
+    assert already_in(text, lang)
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("See you tomorrow", "Italian"), ("u comin l8r", "Italian"), ("I love ciao bella pizza", "Italian"), ("co-op?", "Polish"), ("yo bro", "Spanish"), ("na mate", "Polish"), ("no", "Italian"),
+    ("was that you in the ship?", "German"), ("in", "German"), ("Dank meme", "Dutch"), ("Ciao, come stai?", "Polish"),
+    ("What does ich bin mean in German?", "German"), ("hola amigos where are you going", "Spanish"),
+    ("Ciao", None), ("Ciao", "Klingon"), ("lol", "Italian"), ("👍", "Italian")])
+def test_english_or_unsure_is_still_translated(text, lang):
+    assert not already_in(text, lang)
 
 
 def test_ids_and_text():

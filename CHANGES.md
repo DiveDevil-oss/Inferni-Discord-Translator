@@ -1,5 +1,8 @@
 # Changes
 
+## 1.5.0 (2026-12-22): stays on without getting in the way
+- A reply you already wrote in the chat's language is sent as it is, with one Enter. When it isn't sure, it still translates.
+
 ## 1.4.0 (2026-12-17): learns for reading too, and keeps a log
 - Phrases you teach now also help when reading messages, not only when writing replies.
 - Translations are noted in `data/translations.jsonl`, so wrong ones can be found and taught. On this PC only, never in

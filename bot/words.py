@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # Very common English words. If most of a message is these, it is English and the model is not asked at all.
 ENGLISH = set("""the a an and or but if so to of in on at for with from by about as is are was were be been am i you he
@@ -31,6 +32,31 @@ HINTS = {
 }
 CODES = {"Italian": "it", "German": "de", "Dutch": "nl", "Polish": "pl", "French": "fr", "Spanish": "es",
          "Swedish": "sv", "Romanian": "ro", "Portuguese": "pt"}
+# Common words per language, without accents, to see that a reply is already in the chat's language. No English words.
+COMMON = {
+    "Italian": "ciao grazie prego sono siamo che della questo questa anche ancora adesso andiamo allora "
+        "quando bene voglio buongiorno buonasera buonanotte scusa certo non il gli una di alla "
+        "nel perche cosa hai sei ci dopo domani oggi sto stai va molto tutto tutti io tu mi ti si",
+    "German": "ich nicht und ist wir ihr mit auf danke bitte heute nein kein keine wo wer wie bist hast "
+        "schon genau gerne komm kommst kommt der das ein eine du sie es aber auch noch morgen "
+        "dann ja mir dir habe kann wann uns zu gut",
+    "Dutch": "het een zijn wij jij je niet voor naar ik bedankt goed doei hoi gaan gaat ook geen waar "
+        "lekker maar heb bent ja nog wel kom komt vandaag morgen jullie mijn deze hebben",
+    "Polish": "dzieki jest nie czesc gdzie dobra dobry dobrze siema jak prosze idziemy kiedy teraz "
+        "tak sie masz ze juz bede jutro dzis dzisiaj tylko bardzo moze ty mnie ci wiem",
+    "French": "merci bonjour bonsoir salut je suis est une avec vous nous oui pas c'est j'ai quoi les "
+        "des que qui tu moi toi mais dans sur bien aussi demain aujourd'hui tres ca le la un et",
+    "Spanish": "hola gracias vamos donde pero muy bueno buenas estoy tengo ahora que el los las una es "
+        "por para esta si manana hoy tambien tu de la",
+    "Swedish": "tack hej jag inte och det vad kommer nu ar du vi att som en ett pa med har imorgon idag "
+        "mycket ocksa ja nej",
+    "Romanian": "buna multumesc este sunt unde haide acum si nu ce da sa te cu pentru mai bine maine "
+        "azi foarte esti",
+    "Portuguese": "obrigado obrigada voce tudo nao estou agora que um uma de eu com para muito bem hoje "
+        "amanha sim mas isso",
+}
+_COMMON = {lang: set(words.split()) for lang, words in COMMON.items()}
+_SAME = {"Flemish": "Dutch", "Belgian French": "French"}
 _HINTS = {lang: set(words.split()) for lang, words in HINTS.items()}
 _ANY_HINT = set().union(*_HINTS.values())
 
@@ -59,6 +85,22 @@ def worth_checking(text: str) -> bool:
     if hints:
         return hints >= sure
     return not (sure and sum(w in ENGLISH for w in plain) / len(plain) >= 0.4)
+
+
+def already_in(text: str, lang: str | None) -> bool:
+    """True when a reply is clearly written in this language already, so it can go out as it is. Unsure = False:
+    English must never slip through untranslated."""
+    lang = _SAME.get(lang, lang)
+    plain = unicodedata.normalize("NFD", text.replace("ł", "l").replace("Ł", "L"))
+    found = [w for w in words("".join(c for c in plain if not unicodedata.combining(c))) if w not in EVERYWHERE]
+    if not found or lang not in _COMMON:
+        return False
+    score = {name: sum(w in known for w in found) for name, known in _COMMON.items()}
+    own = score.pop(lang)
+    english = sum(w.replace("'", "") in ENGLISH and w.replace("'", "") not in SHARED for w in found)
+    if len(found) <= 3:
+        return not english and own * 2 >= len(found) and own >= max(score.values())
+    return own >= 2 and own > english * 2 and own * 4 >= len(found) and own > max(score.values())
 
 
 def hinted_language(text: str) -> tuple[str, str] | None:
