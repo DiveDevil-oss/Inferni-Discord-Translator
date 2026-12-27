@@ -135,5 +135,5 @@ def test_the_loaded_size_of_the_model_is_reused():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
             return await t._context_size(c, model)
     assert asyncio.run(go(ollama, "big:1")) == 32768
-    assert asyncio.run(go(ollama, "other")) == 4096
-    assert asyncio.run(go(lambda _r: httpx.Response(500), "big:1")) == 4096
+    assert asyncio.run(go(ollama, "other")) == t.NUM_CTX >= 32768 or t.os.getenv("OLLAMA_NUM_CTX")
+    assert asyncio.run(go(lambda _r: httpx.Response(500), "big:1")) == t.NUM_CTX

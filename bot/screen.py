@@ -117,7 +117,10 @@ class Reader:
         self.flat = self._request(1)      # just the element
         self.parts = {k: self.uia.CreatePropertyConditionEx(ID, k, 2)
                       for k in ("chat-messages-", "message-content-", "message-username-", "autocomplete")}
-        self.edit = self.uia.CreatePropertyCondition(KIND, EDIT)
+        edit = self.uia.CreatePropertyCondition(KIND, EDIT)
+        # Every search walks all of Discord, and Discord has to answer it. So: two searches a look, not four.
+        self.rows_and_box = self.uia.CreateOrCondition(self.parts["chat-messages-"], edit)
+        self.names_and_words = self.uia.CreateOrCondition(self.parts["message-username-"], self.parts["message-content-"])
         self.words: dict[tuple, tuple[float, str, int, int, int, int]] = {}
         self.views: dict[tuple, tuple[float, Box]] = {}
         self.composer = None
@@ -190,19 +193,22 @@ class Reader:
         user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(r))
         s = Screen(title=title_of(hwnd), window=(r.left, r.top, r.right, r.bottom))
         root = self.uia.ElementFromHandle(hwnd)
-        find = lambda part, req: self._each(root.FindAllBuildCache(4, self.parts[part], req))  # noqa: E731
-        rows = {}
-        for e in find("chat-messages-", self.flat):
+        rows, edits = {}, []
+        for e in self._each(root.FindAllBuildCache(4, self.rows_and_box, self.flat)):
             ids = row_ids(e.CachedAutomationId or "")
             if ids:
                 rows[ids[1]] = (ids[0], self._box(e), e)
-        names = {}
-        for e in find("message-username-", self.deep):
-            names.setdefault(e.CachedAutomationId[17:], []).append((self._box(e), e))
-        author = ""
+            elif e.CachedControlType == EDIT:
+                edits.append(e)
+        names: dict[str, list] = {}
         contents: dict[str, list] = {}
-        for e in find("message-content-", self.deep):
-            contents.setdefault(e.CachedAutomationId[16:], []).append(e)
+        for e in self._each(root.FindAllBuildCache(4, self.names_and_words, self.deep)) if rows else []:
+            name = e.CachedAutomationId
+            if name.startswith("message-username-"):
+                names.setdefault(name[17:], []).append((self._box(e), e))
+            else:
+                contents.setdefault(name[16:], []).append(e)
+        author = ""
         for mid, (channel, row, el) in sorted(rows.items(), key=lambda kv: (kv[1][1][0], kv[1][1][1])):
             inside = lambda b: row[1] - 2 <= b[1] and b[3] <= row[3] + 2 and row[0] - 2 <= b[0] <= row[2]  # noqa: E731,B023
             for b, e in names.get(mid, []):
@@ -217,7 +223,7 @@ class Reader:
             s.messages.append(Message(mid, author, text, box, row[2], self._view(el, s.window)))
         s.messages.sort(key=lambda m: int(m.id))
         self.composer = None
-        for e in self._each(root.FindAllBuildCache(4, self.edit, self.flat)):
+        for e in edits:
             b = self._box(e)
             if s.messages and b[1] >= s.messages[-1].view[3] - 60 and b[2] - b[0] > 100:
                 self.composer, s.composer = e, b

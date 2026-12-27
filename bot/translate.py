@@ -16,7 +16,9 @@ from .words import hinted_language, words as _words, worth_checking  # noqa: F40
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+# Windows tries "localhost" at an address where Ollama does not listen first: a quarter of a second for every message.
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/").replace("//localhost", "//127.0.0.1")
+TLS = httpx.create_ssl_context()  # made once: making it again for every message took a tenth of a second
 MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b")
 REPLY_MODEL = os.getenv("REPLY_MODEL") or MODEL  # inferni-speaker, if you built it for the WhatsApp translator
 # Model for reading messages. Set to translategemma:4b or translategemma:12b for a faster, translation-only model.
@@ -32,6 +34,9 @@ STYLES = {
 }
 
 CONTEXT = 4096  # tokens the AI can look at; plenty for a chat message
+# The size to load the model with when it is asleep: the same as Inferni Translator for WhatsApp. A smaller one made that
+# program load the model all over again.
+NUM_CTX = max(int(os.getenv("OLLAMA_NUM_CTX") or 32768), CONTEXT)
 _cache: OrderedDict[str, dict] = OrderedDict()
 
 
@@ -48,9 +53,10 @@ async def _context_size(client: httpx.AsyncClient, model: str) -> int:
     and with two programs sharing the AI it would do nothing else."""
     try:
         loaded = (await client.get(f"{OLLAMA_URL}/api/ps")).json().get("models", [])
-        return max([CONTEXT] + [m.get("context_length") or 0 for m in loaded if m.get("name") in (model, f"{model}:latest")])
+        size = max([m.get("context_length") or 0 for m in loaded if m.get("name") in (model, f"{model}:latest")], default=0)
+        return size if size >= CONTEXT else NUM_CTX
     except (httpx.HTTPError, ValueError, AttributeError):
-        return CONTEXT
+        return NUM_CTX
 
 
 async def _ask(prompt: str, as_json: bool = False, model: str | None = None) -> str | None:
@@ -59,7 +65,7 @@ async def _ask(prompt: str, as_json: bool = False, model: str | None = None) -> 
     if as_json:
         body["format"] = "json"
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=2.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=2.0), verify=TLS) as client:
             body["options"]["num_ctx"] = await _context_size(client, body["model"])
             r = await client.post(f"{OLLAMA_URL}/api/generate", json=body)
             if r.status_code == 400 and "think" in r.text:  # a model without a thinking switch
@@ -199,7 +205,7 @@ async def summary(context: list[str]) -> str | None:
 
 async def health() -> dict:
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0), verify=TLS) as client:
             r = await client.get(f"{OLLAMA_URL}/api/tags")
             models = [m.get("name") for m in r.json().get("models", [])]
         return {"ai": True, "model": MODEL, "read_model": READ_MODEL, "installed": MODEL in models or f"{MODEL}:latest" in models}

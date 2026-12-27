@@ -1,5 +1,5 @@
 // Talks to Inferni Discord Translator on this PC (Start Discord Translator.bat). Nothing goes anywhere else.
-const BASE = "http://localhost:8779";
+const BASE = "http://127.0.0.1:8779";
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   const opts = msg.body

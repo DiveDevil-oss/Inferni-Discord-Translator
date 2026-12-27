@@ -1,5 +1,12 @@
 # Changes
 
+## 1.5.1 (2026-12-27): quicker
+- Each question to the AI starts about a third of a second sooner (measured on one PC): no detour through "localhost",
+  and the security setup is made once instead of every time.
+- The overlay searches Discord's window twice per look instead of four times, so Discord has less to answer.
+- A sleeping model is loaded with the same size as Inferni Translator for WhatsApp uses (32768, or `OLLAMA_NUM_CTX`), so
+  the two no longer make each other load it again.
+
 ## 1.5.0 (2026-12-22): stays on without getting in the way
 - A reply you already wrote in the chat's language is sent as it is, with one Enter. When it isn't sure, it still translates.
 
