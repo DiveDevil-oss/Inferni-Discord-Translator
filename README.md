@@ -1,5 +1,7 @@
 # Inferni Discord Translator
 
+Version: 1.5.1
+
 Shows non-English Discord messages in English in the normal Discord desktop app, and lets you reply in Italian,
 Polish, German... by typing English and pressing a hotkey.
 It uses a free local AI (Gemma in Ollama), so messages are translated on your own PC and never go to a cloud service.
