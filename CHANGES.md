@@ -1,5 +1,8 @@
 # Changes
 
+## 1.5.2 (2027-01-01)
+- A word you have taught it is now used in the translation, instead of sometimes being left as it was.
+
 ## 1.5.1 (2026-12-27): quicker
 - Each question to the AI starts about a third of a second sooner (measured on one PC): no detour through "localhost",
   and the security setup is made once instead of every time.

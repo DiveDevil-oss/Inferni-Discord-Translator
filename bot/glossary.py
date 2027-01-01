@@ -61,7 +61,7 @@ def known(text: str, data: Path = DATA) -> str:
         return ""
     found.reverse()  # newest first when the match is as good
     found.sort(key=lambda p: p[0], reverse=True)
-    return "\nYou learned this before:\n" + "\n".join(line for _, line in found[:8]) + "\n"
+    return "\nYou learned this before. Always use these English words in your translation, never leave the original word:\n" + "\n".join(line for _, line in found[:8]) + "\n"
 
 
 def prompt_notes(lang: str | None = None, data: Path = DATA) -> str:
